@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      UserRole @default(VENDOR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  vendor    Vendor?
+  leads     Lead[]
+  reviews   Review[]
+
+  @@map("users")
+}
+
+model Vendor {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String?
+  website     String?
+  phone       String?
+  email       String?
+  address     String?
+  city        String
+  state       String?
+  country     String      @default("India")
+  pincode     String?
+  latitude    Float?
+  longitude   Float?
+  isVerified  Boolean     @default(false)
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  userId      String      @unique
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services    VendorService[]
+  ballrooms   Ballroom[]
+  media       Media[]
+  leads       Lead[]
+  reviews     Review[]
+
+  @@map("vendors")
+}
+
+model VendorService {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  priceMin    Int?
+  priceMax    Int?
+  capacityMin Int?
+  capacityMax Int?
+  occasion    String[] // Array of occasions like "Wedding", "Corporate", etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@map("vendor_services")
+}
+
+model Ballroom {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  length      Float    // in meters
+  width       Float    // in meters
+  height      Float?   // in meters
+  capacity    Int?
+  priceMin    Int?
+  priceMax    Int?
+  amenities   String[] // Array of amenities
+  pillars     Json?    // Array of pillar coordinates [{x, y, width, height}]
+  doors       Json?    // Array of door coordinates [{x, y, width, height}]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  media       Media[]
+  leads       Lead[]
+
+  @@map("ballrooms")
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  type      MediaType
+  url       String
+  alt       String?
+  width     Int?
+  height    Int?
+  size      Int?     // in bytes
+  createdAt DateTime @default(now())
+
+  // Relations
+  vendorId  String?
+  vendor    Vendor?  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  ballroomId String?
+  ballroom  Ballroom? @relation(fields: [ballroomId], references: [id], onDelete: Cascade)
+
+  @@map("media")
+}
+
+model Lead {
+  id          String      @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  eventDate   DateTime?
+  guestCount  Int?
+  budget      Int?
+  message     String?
+  status      LeadStatus  @default(NEW)
+  metadata    Json?       // Store overlay data, preferences, etc.
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  vendorId    String
+  vendor      Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  ballroomId  String?
+  ballroom    Ballroom?   @relation(fields: [ballroomId], references: [id], onDelete: SetNull)
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("leads")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int      // 1-5 stars
+  title     String?
+  comment   String?
+  isVerified Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  vendorId  String
+  vendor    Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+// Enums
+enum UserRole {
+  VENDOR
+  ADMIN
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  FLOORPLAN_SVG
+  FLOORPLAN_PDF
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  BOOKED
+  CANCELLED
+}
